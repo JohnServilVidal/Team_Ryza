@@ -118,15 +118,14 @@ export default function SalesPage() {
 
     if (saleError) return alert('Error saving sale header: ' + saleError.message);
 
-    // 2. Kuhanin ang unang 6 na karakter ng SKU para sumunod sa varying(6) limit ng salesdetail.prodcode
     const productCode = String(product.sku || '').replace('-', '');
 
-    // 3. I-save sa salesdetail table (Line Item)
     const { error: detailError } = await supabase.from('salesdetail').insert([
       {
         transno: customTransno,
-        prodcode: productCode,
+        prodcode: product.sku, 
         quantity: quantity,
+        price: product.price,
         is_deleted: false,
         stamp: `ADD system ${timestamp}`,
       },
@@ -271,7 +270,6 @@ export default function SalesPage() {
                     const balanceDisplay = numericTotal > 0 ? `₱${balanceAmount.toFixed(2)}` : '—';
 
                     const customerName = s.custno || '—';
-
                   return (
                     <tr key={s.transno} className="hover:bg-slate-800/40">
                       <td className="p-4 font-medium text-white">{s.transno}</td>
