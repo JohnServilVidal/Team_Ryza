@@ -118,7 +118,6 @@ export default function SalesPage() {
 
     if (saleError) return alert('Error saving sale header: ' + saleError.message);
 
-    const productCode = String(product.sku || '').replace('-', '');
 
     const { error: detailError } = await supabase.from('salesdetail').insert([
       {
