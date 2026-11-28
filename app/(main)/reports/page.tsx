@@ -283,17 +283,23 @@ export default function ReportsPage() {
     <div className="min-h-screen bg-slate-950 text-white p-8 print:bg-white print:text-black print:p-0">
       <div className="max-w-6xl mx-auto space-y-6">
         {/* Header */}
-        <div className="flex justify-between items-center print:hidden">
-          <div>
-            <Link href="/" className="text-sm text-blue-400 hover:underline">
-              ← Back to Dashboard
-            </Link>
-            <h1 className="text-3xl font-bold mt-2">Reports & Analytics</h1>
-            <p className="text-sm text-slate-400">
-              Business overview, inventory metrics, and top sales performance.
-            </p>
-          </div>
-        </div>
+       <div className="flex justify-between items-center print:hidden">
+  <div>
+    <Link href="/" className="text-sm text-blue-400 hover:underline">
+      ← Back to Dashboard
+    </Link>
+    <h1 className="text-3xl font-bold mt-2">Reports & Analytics</h1>
+    <p className="text-sm text-slate-400">
+      Business overview, inventory metrics, and top sales performance.
+    </p>
+  </div>
+  <Link
+    href="/reports/lists"
+    className="inline-flex items-center rounded-lg bg-emerald-600 px-4 py-2 text-sm font-semibold text-white hover:bg-emerald-500"
+  >
+    Master Lists &amp; Employee Reports →
+  </Link>
+</div>
 
         {/* Navigation Tabs */}
         <div className="flex flex-wrap border-b border-slate-800 gap-2 print:hidden">
