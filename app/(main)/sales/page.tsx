@@ -279,7 +279,7 @@ export default function SalesPage() {
                       <td className="p-4 text-emerald-400 font-medium">{productName}</td>
                       <td className="p-4">{detail ? `${detail.quantity}x` : '—'}</td>
                       <td className="p-4 text-slate-200">{totalAmount}</td>
-                      <td className="p-4 text-amber-400 font-semibold">{balanceDisplay}</td> {/* <-- Ang Balance column */}
+                      <td className="p-4 text-amber-400 font-semibold">{balanceDisplay}</td>
                       <td className="p-4">{s.salesdate}</td>
                       <td className="p-4 text-center">
                         {userRole !== 'staff' && userRole !== '' && (
