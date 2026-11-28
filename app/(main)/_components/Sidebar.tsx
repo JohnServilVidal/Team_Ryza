@@ -15,6 +15,7 @@ const links = [
   { href: '/reports', label: 'Reports & Analytics', icon: BarChart3, roles: ['super_admin', 'admin'] },
   { href: '/audit-logs', label: 'Audit Logs', icon: ShieldAlert, roles: ['super_admin'] }, 
   { href: '/pos', label: 'POS / Checkout', icon: ShoppingCart, roles: ['super_admin', 'admin', 'staff'] },
+  { href: '/payments', label: 'Record Payment', icon: ShoppingCart, roles: ['super_admin', 'admin', 'staff'] },
 ]
 
 export default function Sidebar() {
