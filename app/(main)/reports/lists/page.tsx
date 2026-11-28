@@ -167,6 +167,7 @@ useEffect(() => {
   const activeEmployees = employees.filter((e) => !e.sepdate)
   const employeeList = tab === 'active' ? activeEmployees : employees
   const selected = employees.find((e) => e.empno === empNo)
+  const shownHistory = empNo ? history : []
 
   const jobName = (code: string) => {
     const j = jobs.find((x) => x.jobcode === code)
@@ -341,10 +342,10 @@ useEffect(() => {
                 <Empty cols={4} text="Select an employee to view job history." />
               ) : historyLoading ? (
                 <Empty cols={4} text="Loading..." />
-              ) : history.length === 0 ? (
+              ) :shownHistory.length === 0 ? (
                 <Empty cols={4} text="No job history for this employee." />
               ) : (
-                history.map((h) => (
+                shownHistory.map((h) => (
                   <tr key={`${h.empno}-${h.jobcode}-${h.effdate}`}>
                     <td className="px-4 py-3">{h.effdate}</td>
                     <td className="px-4 py-3">{jobName(h.jobcode)}</td>
