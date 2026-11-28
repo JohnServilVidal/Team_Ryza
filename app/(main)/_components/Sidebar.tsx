@@ -4,6 +4,7 @@ import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
 import { LayoutDashboard, Package, Users, BarChart3, ShieldAlert, ShoppingCart } from 'lucide-react'
+
 import { createClient } from '@/utils/supabase/client'
 
 const links = [
