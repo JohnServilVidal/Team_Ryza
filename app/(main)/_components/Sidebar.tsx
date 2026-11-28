@@ -3,7 +3,8 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Package, Users, BarChart3, ShieldAlert } from 'lucide-react'
+import { LayoutDashboard, Package, Users, BarChart3, ShieldAlert, ShoppingCart } from 'lucide-react'
+
 import { createClient } from '@/utils/supabase/client'
 
 const links = [
@@ -12,6 +13,7 @@ const links = [
   { href: '/users', label: 'User Management', icon: Users, roles: ['super_admin', 'admin'] },
   { href: '/reports', label: 'Reports & Analytics', icon: BarChart3, roles: ['super_admin', 'admin'] },
   { href: '/audit-logs', label: 'Audit Logs', icon: ShieldAlert, roles: ['super_admin'] }, 
+  { href: '/pos', label: 'POS / Checkout', icon: ShoppingCart, roles: ['super_admin', 'admin', 'staff'] },
 ]
 
 export default function Sidebar() {
