@@ -1,9 +1,8 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
-import { toast } from 'sonner';
 
 interface Product {
   id: string;
@@ -29,17 +28,19 @@ export default function InventoryPage() {
 
   const supabase = createClient();
 
-  const fetchProducts = async () => {
-    setLoading(true);
+  const fetchProducts = useCallback(async () => {
     const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
     if (error) console.error('Error fetching products:', error);
     else setProducts(data || []);
     setLoading(false);
-  };
+  }, [supabase]);
 
   useEffect(() => {
-    fetchProducts();
-  }, []);
+    const loadInitialData = async () => {
+      await fetchProducts();
+    };
+    loadInitialData();
+  }, [fetchProducts]);
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();

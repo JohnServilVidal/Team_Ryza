@@ -78,7 +78,6 @@ export default function ReportsListsPage() {
   const [error, setError] = useState<string | null>(null)
 
   const [productRows, setProductRows] = useState<ProductRow[]>([])
-  const [generatedAt, setGeneratedAt] = useState('')
   const [employees, setEmployees] = useState<Employee[]>([])
   const [jobs, setJobs] = useState<Job[]>([])
   const [depts, setDepts] = useState<Dept[]>([])
@@ -137,7 +136,6 @@ const rows = ((p.data as Product[]) ?? []).map((prod) => {
   return { ...prod, price: current ? Number(current.unitprice) : null }
 })
 setProductRows(rows)
-setGeneratedAt(new Date().toLocaleString())
       setEmployees((e.data as Employee[]) ?? [])
       setJobs((j.data as Job[]) ?? [])
       setDepts((d.data as Dept[]) ?? [])

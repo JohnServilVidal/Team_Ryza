@@ -1,6 +1,6 @@
 'use client';
 
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
 
@@ -42,7 +42,7 @@ export default function SalesPage() {
 
   const supabase = createClient();
 
-  const fetchData = async () => {
+  const fetchData = useCallback(async () => {
     setLoading(true);
 
     // 1. Kunin ang role ng current logged-in user para sa RBAC
@@ -85,14 +85,14 @@ export default function SalesPage() {
     }
 
     setLoading(false);
-  };
+  }, [supabase]);
 
   useEffect(() => {
     const loadInitialData = async () => {
       await fetchData();
     };
     loadInitialData();
-  }, []);
+  }, [fetchData]);
 
   const handleProcessSale = async (e: React.FormEvent) => {
     e.preventDefault();

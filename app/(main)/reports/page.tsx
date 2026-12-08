@@ -242,7 +242,7 @@ export default function ReportsPage() {
     return () => {
       isMounted = false;
     };
-  }, []);
+  }, [fetchUserRights, fetchOverviewData]);
 
   useEffect(() => {
     let isMounted = true;
@@ -258,7 +258,7 @@ export default function ReportsPage() {
     return () => {
       isMounted = false;
     };
-  }, [activeTab, fromDate, toDate, topN]);
+  }, [fetchTopReports]);
   // Print & Save as PDF Handlers
   const handlePrintOrPDF = () => {
     window.print();
