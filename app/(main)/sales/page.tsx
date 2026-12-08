@@ -98,8 +98,8 @@ export default function SalesPage() {
   const handleProcessSale = async (e: React.FormEvent) => {
     e.preventDefault();
     const product = products.find((p) => p.id === selectedProductId);
-    if (!product) return toast.error('Pumili ng produkto!')
-    if (quantity > product.stock) return toast.error('Kulang ang stock!');
+    if (!product) return toast.error('Select a product!')
+    if (quantity > product.stock) return toast.error('Insufficient stock.!');
 
     const customTransno = `TR${Math.floor(100000 + Math.random() * 900000)}`;
     const today = new Date().toISOString().split('T')[0];
