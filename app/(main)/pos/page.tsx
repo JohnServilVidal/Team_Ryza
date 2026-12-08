@@ -1,8 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
-import { useRouter } from 'next/navigation';
 import Link from 'next/link';
 import { 
   ShoppingCart, 
@@ -16,6 +15,14 @@ import {
   Search,
   Receipt
 } from 'lucide-react';
+
+// Kunin ang message ng error kahit hindi ito Error object (hal. galing sa Supabase)
+function getErrorMessage(error: unknown): string {
+  if (typeof error === 'object' && error !== null && 'message' in error) {
+    return String((error as { message: unknown }).message);
+  }
+  return String(error);
+}
 
 interface Product {
   id: string;
@@ -38,14 +45,9 @@ export default function POSPage() {
   const [successMessage, setSuccessMessage] = useState('');
   const [errorMessage, setErrorMessage] = useState('');
   
-  const router = useRouter();
   const supabase = createClient();
 
-  useEffect(() => {
-    fetchProducts();
-  }, []);
-
-  async function fetchProducts() {
+  const fetchProducts = useCallback(async () => {
     try {
       const { data, error } = await supabase
         .from('products')
@@ -54,12 +56,19 @@ export default function POSPage() {
 
       if (error) throw error;
       setProducts(data || []);
-    } catch (error: any) {
-      console.error('Error fetching products:', error.message);
+    } catch (error) {
+      console.error('Error fetching products:', getErrorMessage(error));
     } finally {
       setLoading(false);
     }
-  }
+  }, [supabase]);
+
+  useEffect(() => {
+    const loadInitialData = async () => {
+      await fetchProducts();
+    };
+    loadInitialData();
+  }, [fetchProducts]);
 
   // Add item to cart or increment quantity
   function addToCart(product: Product) {
@@ -135,8 +144,8 @@ export default function POSPage() {
       setSuccessMessage('Checkout successful! Inventory stock has been updated.');
       setCart([]);
       fetchProducts(); // Refresh products list
-    } catch (error: any) {
-      setErrorMessage(`Checkout failed: ${error.message}`);
+    } catch (error) {
+      setErrorMessage(`Checkout failed: ${getErrorMessage(error)}`);
     } finally {
       setProcessing(false);
     }
@@ -218,7 +227,6 @@ export default function POSPage() {
               filteredProducts.map((product) => (
                 <div 
                   key={product.id}
-                  onClick={() => addToCardHandler(product)}
                   className={`group bg-slate-900/90 border p-5 rounded-3xl transition duration-300 flex flex-col justify-between shadow-xl ${
                     product.stock > 0 
                       ? 'border-slate-800 hover:border-emerald-500/50 cursor-pointer hover:bg-slate-800/60' 
@@ -357,9 +365,4 @@ export default function POSPage() {
 
     </div>
   );
-}
-
-// Helper function placeholder for event binding
-function addToCardHandler(product: Product) {
-  // Handled inline
 }
