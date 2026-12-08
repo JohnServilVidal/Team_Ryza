@@ -32,6 +32,7 @@ const links: NavLink[] = [
   { href: '/reports',    label: 'Reports & Analytics',  icon: BarChart3,    module: 'Reports' },
   { href: '/users',      label: 'User Management',      icon: Users,        adminOnly: true },
   { href: '/audit-logs', label: 'Audit Logs',           icon: ShieldAlert,  superOnly: true },
+  { href: '/customers', label: 'Customers', icon: Users, module: 'Customer' },
 ]
 
 export default function Sidebar() {

@@ -111,7 +111,7 @@ export default function InventoryPage() {
 
     if (error) return toast.error(friendlyError(error.message, error.code));
     if (!data || data.length === 0) {
-      return toast.error('Wala kang pahintulot i-edit ang produktong ito.');
+      return toast.error('You do not have permission to edit this product..');
     }
 
     setEditingProduct(null);
@@ -122,7 +122,7 @@ export default function InventoryPage() {
 
   const friendlyError = (message: string, code?: string) =>
   code === '42501' || message.toLowerCase().includes('row-level security')
-    ? 'Wala kang pahintulot gawin ang action na ito.'
+    ? 'You do not have permission to perform this action..'
     : message;
 
     const handleDeleteProduct = async (item: Product) => {
@@ -140,7 +140,7 @@ export default function InventoryPage() {
 
   if (error) return toast.error(friendlyError(error.message, error.code));
   if (!data || data.length === 0) {
-    return toast.error('Wala kang pahintulot burahin ang produktong ito.');
+    return toast.error('You do not have permission to delete this product..');
   }
 
   toast.success(`"${item.name}" was deleted.`);

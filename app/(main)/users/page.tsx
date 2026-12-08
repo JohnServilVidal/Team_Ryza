@@ -234,7 +234,7 @@ export default function UsersPage() {
     if (currentUserRole !== 'super_admin') {
       showToast(
         'error',
-        'Super Admin lamang ang may pahintulot mag-approve ng user.'
+        'Only the Super Admin has the permission to approve users..'
       );
       return;
     }
@@ -257,7 +257,7 @@ export default function UsersPage() {
     if (currentUserRole !== 'super_admin') {
       showToast(
         'error',
-        'Super Admin lamang ang may pahintulot mag-block o mag-disable ng user.'
+        'Only the Super Admin has the permission to block or disable users.'
       );
       return;
     }
@@ -303,7 +303,7 @@ export default function UsersPage() {
     if (currentUserRole !== 'super_admin') {
       showToast(
         'error',
-        'Super Admin lamang ang may pahintulot na magbago ng role.'
+        'Only the Super Admin has the permission to change user roles..'
       );
       return;
     }
