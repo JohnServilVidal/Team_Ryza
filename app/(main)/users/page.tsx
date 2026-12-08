@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
+import RightsDialog from './_components/RightsDialog';
 
 interface Profile {
   id: string;
@@ -29,6 +30,7 @@ export default function UsersPage() {
 
   // States para sa Add / Edit User modal
   const [isModalOpen, setIsModalOpen] = useState(false);
+  const [rightsUser, setRightsUser] = useState<Profile | null>(null);
   const [editingUser, setEditingUser] = useState<Profile | null>(null);
   const [formEmail, setFormEmail] = useState('');
   const [formRole, setFormRole] = useState('staff');
@@ -65,6 +67,10 @@ export default function UsersPage() {
     }
     return false;
   };
+
+  // Ang rights ay para sa mga hindi admin/super_admin na kayang i-manage ng naka-login
+  const canAssignRights = (target: Profile) =>
+    canManageTargetRow(target) && target.role !== 'admin';
 
   const fetchProfilesAndRole = useCallback(async () => {
     setLoading(true);
@@ -478,6 +484,16 @@ export default function UsersPage() {
                               {p.is_blocked ? 'Enable' : 'Block'}
                             </button>
 
+                            {canAssignRights(p) && (
+                              <button
+                                type="button"
+                                onClick={() => setRightsUser(p)}
+                                className="px-2.5 py-1.5 rounded text-xs bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-700/60 transition cursor-pointer"
+                              >
+                                Rights
+                              </button>
+                            )}
+
                             {allowed && (
                               <button
                                 type="button"
@@ -487,6 +503,16 @@ export default function UsersPage() {
                                 Edit
                               </button>
                             )}
+                          </div>
+                        ) : currentUserRole === 'admin' && canAssignRights(p) ? (
+                          <div className="flex items-center justify-end gap-2">
+                            <button
+                              type="button"
+                              onClick={() => setRightsUser(p)}
+                              className="px-2.5 py-1.5 rounded text-xs bg-emerald-950/70 hover:bg-emerald-900/80 text-emerald-200 border border-emerald-700/60 transition cursor-pointer"
+                            >
+                              Rights
+                            </button>
                           </div>
                         ) : (
                           <span className="text-xs text-slate-500 italic">
@@ -527,6 +553,14 @@ export default function UsersPage() {
             <span className="text-xs opacity-70">✕</span>
           </div>
         </div>
+      )}
+
+      {rightsUser && (
+        <RightsDialog
+          user={rightsUser}
+          onClose={() => setRightsUser(null)}
+          onToast={showToast}
+        />
       )}
 
       {/* Add / Edit User Modal */}
