@@ -101,8 +101,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <OverviewStats />
-
+             {(userRole === 'admin' || userRole === 'super_admin') && <OverviewStats />}
   
 
     </div>

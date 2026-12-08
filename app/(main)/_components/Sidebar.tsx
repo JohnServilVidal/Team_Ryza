@@ -3,43 +3,87 @@
 import { useEffect, useState } from 'react'
 import Link from 'next/link'
 import { usePathname } from 'next/navigation'
-import { LayoutDashboard, Package, Users, BarChart3, ShieldAlert, ShoppingCart, Receipt, Briefcase  } from 'lucide-react'
+import { LayoutDashboard, Package, Users, BarChart3, ShieldAlert, ShoppingCart, Receipt, Briefcase } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 
-const links = [
-  { href: '/dashboard', label: 'Overview', icon: LayoutDashboard, roles: ['super_admin', 'admin', 'staff'] },
-  { href: '/inventory', label: 'Inventory Management', icon: Package, roles: ['super_admin', 'admin', 'staff'] },
-  { href: '/sales', label: 'Sales & POS', icon: Receipt, roles: ['super_admin', 'admin', 'staff'] },
-  { href: '/users', label: 'User Management', icon: Users, roles: ['super_admin', 'admin'] },
-  { href: '/reports', label: 'Reports & Analytics', icon: BarChart3, roles: ['super_admin', 'admin'] },
-  { href: '/audit-logs', label: 'Audit Logs', icon: ShieldAlert, roles: ['super_admin'] }, 
-  { href: '/pos', label: 'POS / Checkout', icon: ShoppingCart, roles: ['super_admin', 'admin', 'staff'] },
-  { href: '/payments', label: 'Record Payment', icon: ShoppingCart, roles: ['super_admin', 'admin', 'staff'] },
-  { href: '/employees', label: 'Employees', icon: Briefcase, roles: ['super_admin', 'admin', 'staff'] },
+type NavLink = {
+  href: string
+  label: string
+  icon: React.ComponentType<{ size?: number }>
+  module?: string
+  adminOnly?: boolean
+  superOnly?: boolean
+}
+
+type RightRow = {
+  right_code: string
+  rights: { module: string } | { module: string }[] | null
+}
+
+// module = pangalan ng module sa "rights" table mo
+// walang module = lahat pwede (Overview)
+const links: NavLink[] = [
+  { href: '/dashboard',  label: 'Overview',             icon: LayoutDashboard },
+  { href: '/inventory',  label: 'Inventory Management', icon: Package,      module: 'Product' },
+  { href: '/sales',      label: 'Sales & POS',          icon: Receipt,      module: 'Sales' },
+  { href: '/pos',        label: 'POS / Checkout',       icon: ShoppingCart, module: 'Sales' },
+  { href: '/payments',   label: 'Record Payment',       icon: ShoppingCart, module: 'Sales' },
+  { href: '/employees',  label: 'Employees',            icon: Briefcase,    module: 'Human Resources' },
+  { href: '/reports',    label: 'Reports & Analytics',  icon: BarChart3,    module: 'Reports' },
+  { href: '/users',      label: 'User Management',      icon: Users,        adminOnly: true },
+  { href: '/audit-logs', label: 'Audit Logs',           icon: ShieldAlert,  superOnly: true },
 ]
 
 export default function Sidebar() {
   const pathname = usePathname()
   const [role, setRole] = useState<string | null>(null)
+  const [modules, setModules] = useState<string[]>([])
 
   useEffect(() => {
     const supabase = createClient()
-    async function loadRole() {
+
+    async function loadAccess() {
       const { data: { user } } = await supabase.auth.getUser()
       if (!user) return
-      const { data } = await supabase
+
+      const { data: profile } = await supabase
         .from('profiles')
         .select('role')
         .eq('id', user.id)
         .single()
-      setRole(data?.role ?? 'staff')
+
+      const r = profile?.role ?? 'staff'
+
+      const { data: rows } = await supabase
+        .from('user_rights')
+        .select('right_code, rights(module)')
+        .eq('user_id', user.id)
+
+      const mods = ((rows ?? []) as unknown as RightRow[])
+        .map((x) =>
+          Array.isArray(x.rights) ? x.rights[0]?.module : x.rights?.module
+        )
+        .filter((m): m is string => Boolean(m))
+
+      setModules(mods)
+      setRole(r)
     }
-    loadRole()
+
+    loadAccess()
   }, [])
 
-  const visible = links.filter((l) => role && l.roles.includes(role))
+  const isAdmin = role === 'admin' || role === 'super_admin'
+
+  const visible = links.filter((l) => {
+    if (!role) return false
+    if (l.superOnly) return role === 'super_admin'
+    if (l.adminOnly) return isAdmin
+    if (!l.module) return true // Overview
+    return isAdmin || modules.includes(l.module)
+  })
 
   return (
+
     <aside className="w-64 shrink-0 border-r border-white/10 bg-slate-950 p-4 flex flex-col">
       <h1 className="px-3 py-4 text-xl font-extrabold tracking-tight">HOPE ERP</h1>
 
