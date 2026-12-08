@@ -93,10 +93,13 @@ export default function EmployeeProfilePage() {
       setJobs((jobRes.data as Job[]) ?? [])
       setDepts((deptRes.data as Dept[]) ?? [])
 
-      if (empList.length > 0) {
-        setSelectedEmpNo(empList[0].empno)
+            if (empList.length > 0) {
+        // Kung galing sa Employees list (?empno=00005), iyon ang unang piliin
+        const wanted = new URLSearchParams(window.location.search).get('empno')
+        const match = empList.find((e) => e.empno === wanted)
+        setSelectedEmpNo(match ? match.empno : empList[0].empno)
       }
-
+      
       setLoading(false)
     }
 
