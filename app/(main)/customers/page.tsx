@@ -5,8 +5,9 @@ import { toast } from 'sonner'
 import { Search } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { useConfirm } from '@/app/components/NotifyProvider'
+import CustomerForm, { CustomerValues } from './_components/CustomerForm'
 
-const TABLE = 'customer' // palitan kung iba ang pangalan ng base table
+const TABLE = 'customer'
 
 type Customer = {
   custno: string
@@ -18,7 +19,6 @@ type Customer = {
 }
 
 type Tab = 'active' | 'inactive' | 'all'
-const TERMS = ['15D', '30D', '45D', '60D', 'COD']
 
 const friendly = (message: string, code?: string) =>
   code === '42501' || message.toLowerCase().includes('row-level security')
@@ -42,7 +42,7 @@ export default function CustomersPage() {
 
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Customer | null>(null)
-  const [form, setForm] = useState({ custno: '', custname: '', address: '', payterm: '' })
+  
   const [saving, setSaving] = useState(false)
 
   const isAdmin = role === 'admin' || role === 'super_admin'
@@ -104,63 +104,55 @@ export default function CustomersPage() {
   }
 
   function openAdd() {
-    setEditing(null)
-    setForm({ custno: nextCustNo(), custname: '', address: '', payterm: '30D' })
-    setOpen(true)
-  }
+  setEditing(null)
+  setOpen(true)
+}
 
-  function openEdit(c: Customer) {
-    setEditing(c)
-    setForm({
-      custno: c.custno,
-      custname: c.custname ?? '',
-      address: c.address ?? '',
-      payterm: c.payterm ?? '',
-    })
-    setOpen(true)
-  }
+function openEdit(c: Customer) {
+  setEditing(c)
+  setOpen(true)
+}
 
-  async function handleSave(e: React.FormEvent) {
-    e.preventDefault()
-    setSaving(true)
+  async function handleSave(values: CustomerValues) {
+  setSaving(true)
 
-    if (editing) {
-      const { error, count } = await supabase
-        .from(TABLE)
-        .update(
-          {
-            custname: form.custname,
-            address: form.address,
-            payterm: form.payterm,
-            stamp: stamp('EDIT'),
-          },
-          { count: 'exact' }
-        )
-        .eq('custno', editing.custno)
-
-      setSaving(false)
-      if (error) return toast.error(friendly(error.message, error.code))
-      if (!count) return toast.error('You do not have permission to edit this customer..')
-      toast.success('Customer updated successfully.')
-    } else {
-      const { error } = await supabase.from(TABLE).insert([
+  if (editing) {
+    const { error, count } = await supabase
+      .from(TABLE)
+      .update(
         {
-          custno: form.custno.trim(),
-          custname: form.custname,
-          address: form.address,
-          payterm: form.payterm,
-          is_deleted: false,
-          stamp: stamp('ADD'),
+          custname: values.custname,
+          address: values.address,
+          payterm: values.payterm,
+          stamp: stamp('EDIT'),
         },
-      ])
-      setSaving(false)
-      if (error) return toast.error(friendly(error.message, error.code))
-      toast.success('Customer added successfully.')
-    }
+        { count: 'exact' }
+      )
+      .eq('custno', editing.custno)
 
-    setOpen(false)
-    load()
+    setSaving(false)
+    if (error) return toast.error(friendly(error.message, error.code))
+    if (!count) return toast.error('You do not have permission to edit this customer.')
+    toast.success('Customer updated successfully.')
+  } else {
+    const { error } = await supabase.from(TABLE).insert([
+      {
+        custno: values.custno,
+        custname: values.custname,
+        address: values.address,
+        payterm: values.payterm,
+        is_deleted: false,
+        stamp: stamp('ADD'),
+      },
+    ])
+    setSaving(false)
+    if (error) return toast.error(friendly(error.message, error.code))
+    toast.success('Customer added successfully.')
   }
+
+  setOpen(false)
+  load()
+}
 
   async function handleDelete(c: Customer) {
     const ok = await confirm({
@@ -175,7 +167,7 @@ export default function CustomersPage() {
       .eq('custno', c.custno)
 
     if (error) return toast.error(friendly(error.message, error.code))
-    if (!count) return toast.error('You do not have permission to delete this customer..')
+    if (!count) return toast.error('You do not have permission to delete this customer.')
     toast.success(`"${c.custname}" was deleted.`)
     load()
   }
@@ -191,9 +183,6 @@ export default function CustomersPage() {
     toast.success(`"${c.custname}" was restored.`)
     load()
   }
-
-  const inputClass =
-    'w-full rounded-lg border border-slate-800 bg-slate-950 p-2.5 text-sm text-white focus:border-emerald-500 focus:outline-none'
 
   return (
     <div className="min-h-screen bg-slate-950 text-white">
@@ -329,72 +318,25 @@ export default function CustomersPage() {
         </div>
       </div>
 
-      {open && (
-        <div className="fixed inset-0 z-40 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-          <form
-            onSubmit={handleSave}
-            className="w-full max-w-md space-y-4 rounded-xl border border-slate-800 bg-slate-900 p-6 shadow-2xl"
-          >
-            <h2 className="text-xl font-bold">{editing ? 'Edit Customer' : 'Add New Customer'}</h2>
-            <div>
-              <label className="text-xs text-slate-400">Customer No.</label>
-              <input
-                required
-                disabled={!!editing}
-                value={form.custno}
-                onChange={(e) => setForm({ ...form, custno: e.target.value })}
-                className={`${inputClass} mt-1 disabled:opacity-50`}
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400">Customer Name</label>
-              <input
-                required
-                value={form.custname}
-                onChange={(e) => setForm({ ...form, custname: e.target.value })}
-                className={`${inputClass} mt-1`}
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400">Address</label>
-              <input
-                value={form.address}
-                onChange={(e) => setForm({ ...form, address: e.target.value })}
-                className={`${inputClass} mt-1`}
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400">Pay Terms</label>
-              <input
-                list="terms"
-                maxLength={3}
-                value={form.payterm}
-                onChange={(e) => setForm({ ...form, payterm: e.target.value })}
-                className={`${inputClass} mt-1`}
-              />
-              <datalist id="terms">
-                {TERMS.map((t) => <option key={t} value={t} />)}
-              </datalist>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setOpen(false)}
-                className="rounded-lg bg-slate-800 px-4 py-2 text-sm font-semibold hover:bg-slate-700"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                disabled={saving}
-                className="rounded-lg bg-blue-600 px-4 py-2 text-sm font-semibold hover:bg-blue-500 disabled:opacity-50"
-              >
-                {saving ? 'Saving...' : 'Save'}
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+            <CustomerForm
+              key={`${open}-${editing?.custno ?? 'new'}`}
+        open={open}
+        editing={!!editing}
+        initial={
+          editing
+            ? {
+                custno: editing.custno,
+                custname: editing.custname ?? '',
+                address: editing.address ?? '',
+                payterm: editing.payterm ?? '',
+              }
+            : { custno: nextCustNo(), custname: '', address: '', payterm: '30D' }
+        }
+        existingNos={rows.map((r) => r.custno)}
+        saving={saving}
+        onSubmit={handleSave}
+        onCancel={() => setOpen(false)}
+      />
     </div>
   )
 }
