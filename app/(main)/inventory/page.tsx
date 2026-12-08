@@ -7,6 +7,8 @@ import { toast } from 'sonner';
 import { useConfirm } from '@/app/components/NotifyProvider';
 import { Search } from 'lucide-react';
 import ProductForm, { ProductValues } from './_components/ProductForm';
+import PriceHistoryModal from './_components/PriceHistoryModal';
+
 
 interface Product {
   id: string;
@@ -40,6 +42,7 @@ export default function InventoryPage() {
   const [isAddOpen, setIsAddOpen] = useState(false);
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
+  const [historyFor, setHistoryFor] = useState<Product | null>(null);
 
   // Filters
   const [search, setSearch] = useState('');
@@ -335,26 +338,29 @@ export default function InventoryPage() {
                           )
                         ) : (
                           <>
-                            {can('product.edit') && (
-                              <button
-                                onClick={() => setEditingProduct(item)}
-                                className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
-                              >
-                                Edit
-                              </button>
-                            )}
-                            {can('product.delete') && (
-                              <button
-                                onClick={() => handleDeleteProduct(item)}
-                                className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
-                              >
-                                Delete
-                              </button>
-                            )}
-                            {!can('product.edit') && !can('product.delete') && (
-                              <span className="text-slate-600">—</span>
-                            )}
-                          </>
+  <button
+    onClick={() => setHistoryFor(item)}
+    className="px-3 py-1 bg-slate-700 hover:bg-slate-600 text-white text-xs font-semibold rounded transition"
+  >
+    Prices
+  </button>
+  {can('product.edit') && (
+    <button
+      onClick={() => setEditingProduct(item)}
+      className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
+    >
+      Edit
+    </button>
+  )}
+  {can('product.delete') && (
+    <button
+      onClick={() => handleDeleteProduct(item)}
+      className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
+    >
+      Delete
+    </button>
+  )}
+</>
                         )}
                       </div>
                     </td>
@@ -365,6 +371,8 @@ export default function InventoryPage() {
           </table>
         </div>
       </div>
+
+
 
       <ProductForm
         key={`${isAddOpen}-${editingProduct?.id ?? 'new'}`}
@@ -390,6 +398,17 @@ export default function InventoryPage() {
           setEditingProduct(null);
         }}
       />
+            {historyFor && (
+        <PriceHistoryModal
+          open
+          prodcode={historyFor.sku}
+          productName={historyFor.name}
+          isAdmin={isAdmin}
+          can={can}
+          email={email}
+          onClose={() => setHistoryFor(null)}
+        />
+      )}
     </div>
   );
 }
