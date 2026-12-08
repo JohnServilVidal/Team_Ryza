@@ -10,7 +10,7 @@ export type ProductValues = {
 }
 
 // Palitan ayon sa column limits ng products table sa Supabase
-export const LIMITS = { name: 100, sku: 20 }
+export const LIMITS = { name: 100, sku: 6 }
 
 type Props = {
   open: boolean
