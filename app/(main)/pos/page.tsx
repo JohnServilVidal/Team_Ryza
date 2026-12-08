@@ -52,6 +52,7 @@ export default function POSPage() {
       const { data, error } = await supabase
         .from('products')
         .select('*')
+        .eq('is_deleted', false)
         .order('name', { ascending: true });
 
       if (error) throw error;
@@ -133,12 +134,14 @@ export default function POSPage() {
       for (const item of cart) {
         const newStock = item.stock - item.quantity;
         
-        const { error } = await supabase
-          .from('products')
-          .update({ stock: newStock })
-          .eq('id', item.id);
+        const { error, count } = await supabase
+  .from('products')
+  .update({ stock: newStock }, { count: 'exact' })
+  .eq('id', item.id)
+  .eq('is_deleted', false);
 
-        if (error) throw error;
+if (error) throw error;
+if (!count) throw new Error(`${item.name} is no longer available.`);
       }
 
       setSuccessMessage('Checkout successful! Inventory stock has been updated.');
