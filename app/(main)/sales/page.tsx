@@ -4,6 +4,8 @@ import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
 import { toast } from 'sonner';
+import { fetchCurrentPrices } from '@/utils/currentPrices';
+
 
 interface Product {
   id: string;
@@ -61,7 +63,10 @@ export default function SalesPage() {
 
     // 2. Kunin ang LAHAT ng produkto para magamit sa product name matching sa history
     const { data: prodData } = await supabase.from('products').select('*');
-    setProducts(prodData || []);
+    const prices = await fetchCurrentPrices(supabase);
+    setProducts(
+    (prodData || []).map((p) => ({ ...p, price: prices[p.sku] ?? p.price }))
+       );
 
     // 3. Kunin ang active sales kasama ang customer, employee, at salesdetail
     const { data: salesData, error } = await supabase

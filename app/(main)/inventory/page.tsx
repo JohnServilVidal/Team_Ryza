@@ -8,6 +8,8 @@ import { useConfirm } from '@/app/components/NotifyProvider';
 import { Search } from 'lucide-react';
 import ProductForm, { ProductValues } from './_components/ProductForm';
 import PriceHistoryModal from './_components/PriceHistoryModal';
+import { fetchCurrentPrices } from '@/utils/currentPrices';
+
 
 
 interface Product {
@@ -43,6 +45,7 @@ export default function InventoryPage() {
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
   const [saving, setSaving] = useState(false);
   const [historyFor, setHistoryFor] = useState<Product | null>(null);
+  const [currentPrices, setCurrentPrices] = useState<Record<string, number>>({});
 
   // Filters
   const [search, setSearch] = useState('');
@@ -102,6 +105,7 @@ export default function InventoryPage() {
       setRights((rows ?? []).map((r) => r.right_code));
       setRole(profile?.role ?? 'staff');
       await fetchProducts(admin);
+      setCurrentPrices(await fetchCurrentPrices(supabase));
     }
     init();
   }, [supabase, fetchProducts]);
@@ -306,7 +310,7 @@ export default function InventoryPage() {
                     <td className="p-4 font-medium text-white">{item.name}</td>
                     <td className="p-4 text-slate-400">{item.sku}</td>
                     <td className="p-4 text-emerald-400 font-semibold">
-                      ₱{item.price.toFixed(2)}
+                      ₱{(currentPrices[item.sku] ?? item.price).toFixed(2)}
                     </td>
                     <td className="p-4">{item.stock}</td>
                     {isAdmin && (
@@ -406,7 +410,10 @@ export default function InventoryPage() {
           isAdmin={isAdmin}
           can={can}
           email={email}
-          onClose={() => setHistoryFor(null)}
+          onClose={async () => {
+           setHistoryFor(null);
+            setCurrentPrices(await fetchCurrentPrices(supabase));
+       }}
         />
       )}
     </div>
