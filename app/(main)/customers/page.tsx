@@ -275,8 +275,8 @@ function openEdit(c: Customer) {
                     )}
                     {isAdmin && <td className="p-4 text-xs text-slate-500">{c.stamp || '—'}</td>}
                     <td className="p-4 text-right whitespace-nowrap">
-  <div className="flex items-center justify-end gap-2"></div>
-                      {c.is_deleted ? (
+<div className="flex items-center justify-end gap-2">
+                        {c.is_deleted ? (
                         isAdmin && (
                           <button
                             onClick={() => handleRestore(c)}
@@ -308,7 +308,7 @@ function openEdit(c: Customer) {
                           )}
                         </>
                       )}
-                      
+                      </div>
                     </td>
                   </tr>
                 ))
