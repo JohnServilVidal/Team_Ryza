@@ -5,6 +5,7 @@ import { toast } from 'sonner'
 import { Search } from 'lucide-react'
 import { createClient } from '@/utils/supabase/client'
 import { useConfirm } from '@/app/components/NotifyProvider'
+import SaleDetailsDialog from './_components/SaleDetailsDialog'
 import SaleHeaderForm, {
   SaleValues,
   CustomerOption,
@@ -51,6 +52,7 @@ export default function SalesPage() {
   const [open, setOpen] = useState(false)
   const [editing, setEditing] = useState<Sale | null>(null)
   const [saving, setSaving] = useState(false)
+  const [detailSale, setDetailSale] = useState<Sale | null>(null)
     const [initial, setInitial] = useState<SaleValues>({
     transno: '',
     salesdate: '',
@@ -310,6 +312,14 @@ export default function SalesPage() {
                     )}
                     <td className="whitespace-nowrap p-4 text-right">
                       <div className="flex items-center justify-end gap-2">
+                        {can('saledetail.view') && !s.is_deleted && (
+  <button
+    onClick={() => setDetailSale(s)}
+    className="rounded bg-slate-700 px-3 py-1 text-xs font-semibold text-white hover:bg-slate-600"
+  >
+    Details
+  </button>
+)}
                         {s.is_deleted ? (
                           isAdmin && (
                             <button
@@ -363,6 +373,18 @@ export default function SalesPage() {
         onSubmit={handleSave}
         onCancel={() => setOpen(false)}
       />
+      {detailSale && (
+  <SaleDetailsDialog
+    key={detailSale.transno}
+    transno={detailSale.transno}
+    salesdate={detailSale.salesdate ?? ''}
+    isAdmin={isAdmin}
+    can={can}
+    email={email}
+    onClose={() => setDetailSale(null)}
+    onChanged={load}
+  />
+)}
     </div>
   )
 }
