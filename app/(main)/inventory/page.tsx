@@ -5,6 +5,8 @@ import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import { useConfirm } from '@/app/components/NotifyProvider';
+import { Search } from 'lucide-react';
+
 interface Product {
   id: string;
   name: string;
@@ -24,6 +26,8 @@ export default function InventoryPage() {
   const [sku, setSku] = useState('');
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
+  const [search, setSearch] = useState('');
+  const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'low' | 'out'>('all');
 
 
   // Edit Modal State
@@ -147,6 +151,19 @@ export default function InventoryPage() {
   fetchProducts();
 };
 
+const LOW_STOCK = 10;
+
+const visible = products.filter((p) => {
+  if (stockFilter === 'out' && p.stock !== 0) return false;
+  if (stockFilter === 'low' && !(p.stock > 0 && p.stock <= LOW_STOCK)) return false;
+  if (stockFilter === 'in' && p.stock <= LOW_STOCK) return false;
+
+  const q = search.trim().toLowerCase();
+  if (!q) return true;
+  return [p.name, p.sku, String(p.price), String(p.stock)]
+    .some((v) => (v ?? '').toLowerCase().includes(q));
+});
+
   return (
     <div className="min-h-screen bg-slate-950 text-white p-8">
       <div className="max-w-6xl mx-auto space-y-6">
@@ -155,14 +172,37 @@ export default function InventoryPage() {
             <Link href="/" className="text-sm text-blue-400 hover:underline">← Back to Dashboard</Link>
             <h1 className="text-3xl font-bold mt-2">Inventory Management</h1>
           </div>
-                    {can('product.add') && (
-            <button
-              onClick={() => setIsAddOpen(true)}
-              className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
-            >
-              + Add Product
-            </button>
-          )}
+              <div className="flex flex-wrap items-center gap-3">
+  <select
+    value={stockFilter}
+    onChange={(e) => setStockFilter(e.target.value as typeof stockFilter)}
+    className="rounded-lg border border-white/10 bg-slate-900 px-3 py-2 text-sm text-white focus:border-emerald-500 focus:outline-none"
+  >
+    <option value="all">All stock</option>
+    <option value="in">In stock</option>
+    <option value="low">Low stock (≤ {LOW_STOCK})</option>
+    <option value="out">Out of stock</option>
+  </select>
+
+  <div className="relative">
+    <Search className="absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
+    <input
+      value={search}
+      onChange={(e) => setSearch(e.target.value)}
+      placeholder="Search products..."
+      className="w-56 rounded-lg border border-white/10 bg-slate-900 py-2 pl-9 pr-3 text-sm text-white focus:border-emerald-500 focus:outline-none"
+    />
+  </div>
+
+  {can('product.add') && (
+    <button
+      onClick={() => setIsAddOpen(true)}
+      className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
+    >
+      + Add Product
+    </button>
+  )}
+</div>
         </div>
 
         {/* Product Table */}
@@ -182,12 +222,14 @@ export default function InventoryPage() {
                 <tr>
                   <td colSpan={5} className="p-4 text-center text-slate-500">Loading products...</td>
                 </tr>
-              ) : products.length === 0 ? (
-                <tr>
-                  <td colSpan={5} className="p-4 text-center text-slate-500">No products found.</td>
-                </tr>
-              ) : (
-                products.map((item) => (
+              ) : visible.length === 0 ? (
+                  <tr>
+                <td colSpan={5} className="p-4 text-center text-slate-500">
+                  {products.length === 0 ? 'No products found.' : 'No products match your search.'}
+               </td>
+               </tr>
+               ) : (
+                visible.map((item) => (
                   <tr key={item.id} className="hover:bg-slate-800/40">
                     <td className="p-4 font-medium text-white">{item.name}</td>
                     <td className="p-4 text-slate-400">{item.sku}</td>
