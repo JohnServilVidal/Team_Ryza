@@ -26,7 +26,7 @@ type Props = {
 const MODULE_ORDER = [
   'Customer',
   'Product',
-  'Human Resources',
+  'Human Resource',
   'Sales',
   'Reports',
 ];
@@ -34,7 +34,7 @@ const MODULE_ORDER = [
 const MODULE_LABEL: Record<string, string> = {
   Customer: 'Customer Management',
   Product: 'Product Management',
-  'Human Resources': 'Human Resources',
+  'Human Resource': 'Human Resource',
   Sales: 'Sales',
   Reports: 'Reports',
 };

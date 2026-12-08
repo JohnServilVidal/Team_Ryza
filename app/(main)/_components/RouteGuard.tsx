@@ -18,7 +18,8 @@ const rules: Record<string, Rule> = {
   '/pos':        { module: 'Sales' },
   '/payments':   { module: 'Sales' },
   '/customers': { module: 'Customer' },
-    '/jobs':       { module: 'Human Resource' },
+  '/jobs':       { module: 'Human Resource' },
+  '/departments': { module: 'Human Resource' },
 }
 
 export default function RouteGuard() {
