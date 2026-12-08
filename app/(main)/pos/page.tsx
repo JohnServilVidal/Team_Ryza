@@ -3,6 +3,8 @@
 import { useCallback, useEffect, useState } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
+import { fetchCurrentPrices } from '@/utils/currentPrices';
+
 import { 
   ShoppingCart, 
   Package, 
@@ -56,7 +58,10 @@ export default function POSPage() {
         .order('name', { ascending: true });
 
       if (error) throw error;
-      setProducts(data || []);
+      const prices = await fetchCurrentPrices(supabase);
+setProducts(
+  (data || []).map((p) => ({ ...p, price: prices[p.sku ?? ''] ?? p.price }))
+);
     } catch (error) {
       console.error('Error fetching products:', getErrorMessage(error));
     } finally {
