@@ -85,7 +85,7 @@ export default function Sidebar() {
   return (
 
     <aside className="w-64 shrink-0 border-r border-white/10 bg-slate-950 p-4 flex flex-col">
-      <h1 className="px-3 py-4 text-xl font-extrabold tracking-tight">HOPE ERP</h1>
+      <h1 className="px-3 py-4 text-xl font-extrabold tracking-tight text-white">HOPE ERP</h1>
 
       <nav className="mt-4 flex flex-col gap-1">
         {visible.map(({ href, label, icon: Icon }) => {

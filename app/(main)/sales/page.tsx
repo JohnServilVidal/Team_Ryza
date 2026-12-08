@@ -3,6 +3,7 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
+import { toast } from 'sonner';
 
 interface Product {
   id: string;
@@ -97,8 +98,8 @@ export default function SalesPage() {
   const handleProcessSale = async (e: React.FormEvent) => {
     e.preventDefault();
     const product = products.find((p) => p.id === selectedProductId);
-    if (!product) return alert('Pumili ng produkto!');
-    if (quantity > product.stock) return alert('Kulang ang stock!');
+    if (!product) return toast.error('Pumili ng produkto!')
+    if (quantity > product.stock) return toast.error('Kulang ang stock!');
 
     const customTransno = `TR${Math.floor(100000 + Math.random() * 900000)}`;
     const today = new Date().toISOString().split('T')[0];
@@ -116,7 +117,7 @@ export default function SalesPage() {
       },
     ]);
 
-    if (saleError) return alert('Error saving sale header: ' + saleError.message);
+    if (saleError) return toast.error('Error saving sale header: ' + saleError.message)
 
 
     const { error: detailError } = await supabase.from('salesdetail').insert([
@@ -130,7 +131,7 @@ export default function SalesPage() {
       },
     ]);
 
-    if (detailError) return alert('Error saving sales detail: ' + detailError.message);
+    if (detailError) return toast.error('Error saving sales detail: ' + detailError.message);
 
     // 4. Bawasan ang stock sa products table
     const { error: stockError } = await supabase
@@ -138,9 +139,9 @@ export default function SalesPage() {
       .update({ stock: product.stock - quantity })
       .eq('id', product.id);
 
-    if (stockError) return alert('Error updating stock: ' + stockError.message);
+    if (stockError) return toast.error('Error updating stock: ' + stockError.message);
 
-    alert('Transaction Successful!');
+    toast.success('Transaction Successful!')
     setSelectedProductId('');
     setQuantity(1);
     fetchData();
@@ -158,7 +159,7 @@ export default function SalesPage() {
       .eq('transno', transno);
 
     if (error) {
-      alert('Error deleting sale: ' + error.message);
+      toast.error('Error deleting sale: ' + error.message);
     } else {
       fetchData();
     }
