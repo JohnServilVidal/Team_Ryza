@@ -29,6 +29,7 @@ const links: NavLink[] = [
   { href: '/pos',        label: 'POS / Checkout',       icon: ShoppingCart, module: 'Sales' },
   { href: '/payments',   label: 'Record Payment',       icon: ShoppingCart, module: 'Sales' },
   { href: '/employees',  label: 'Employees',            icon: Briefcase,    module: 'Human Resource' },
+  { href: '/jobs', label: 'Jobs', icon: Briefcase, module: 'Human Resource' },
   { href: '/departments', label: 'Departments', icon: Briefcase, module: 'Human Resource' },
   { href: '/reports',    label: 'Reports & Analytics',  icon: BarChart3,    module: 'Reports' },
   { href: '/users',      label: 'User Management',      icon: Users,        adminOnly: true },
