@@ -24,9 +24,14 @@ export default function InventoryPage() {
   const [stock, setStock] = useState('');
 
   // Edit Modal State
+    // Edit Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   const supabase = createClient();
+
+  // Rights ng naka-login na user
+  const [role, setRole] = useState<string | null>(null);
+  const [rights, setRights] = useState<string[]>([]);
 
   const fetchProducts = useCallback(async () => {
     const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
@@ -41,6 +46,32 @@ export default function InventoryPage() {
     };
     loadInitialData();
   }, [fetchProducts]);
+
+
+    useEffect(() => {
+    async function loadRights() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      const { data: rows } = await supabase
+        .from('user_rights')
+        .select('right_code')
+        .eq('user_id', user.id);
+
+      setRights((rows ?? []).map((r) => r.right_code));
+      setRole(profile?.role ?? 'staff');
+    }
+    loadRights();
+  }, [supabase]);
+
+  const isAdmin = role === 'admin' || role === 'super_admin';
+  const can = (code: string) => isAdmin || rights.includes(code);
 
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -101,12 +132,14 @@ export default function InventoryPage() {
             <Link href="/" className="text-sm text-blue-400 hover:underline">← Back to Dashboard</Link>
             <h1 className="text-3xl font-bold mt-2">Inventory Management</h1>
           </div>
-          <button
-            onClick={() => setIsAddOpen(true)}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
-          >
-            + Add Product
-          </button>
+                    {can('product.add') && (
+            <button
+              onClick={() => setIsAddOpen(true)}
+              className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
+            >
+              + Add Product
+            </button>
+          )}
         </div>
 
         {/* Product Table */}
@@ -137,19 +170,26 @@ export default function InventoryPage() {
                     <td className="p-4 text-slate-400">{item.sku}</td>
                     <td className="p-4 text-emerald-400 font-semibold">₱{item.price.toFixed(2)}</td>
                     <td className="p-4">{item.stock}</td>
-                    <td className="p-4 text-right space-x-2">
-                      <button
-                        onClick={() => setEditingProduct(item)}
-                        className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProduct(item.id)}
-                        className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
-                      >
-                        Delete
-                      </button>
+                                        <td className="p-4 text-right space-x-2">
+                      {can('product.edit') && (
+                        <button
+                          onClick={() => setEditingProduct(item)}
+                          className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {can('product.delete') && (
+                        <button
+                          onClick={() => handleDeleteProduct(item.id)}
+                          className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
+                        >
+                          Delete
+                        </button>
+                      )}
+                      {!can('product.edit') && !can('product.delete') && (
+                        <span className="text-slate-600">—</span>
+                      )}
                     </td>
                   </tr>
                 ))
