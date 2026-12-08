@@ -11,6 +11,8 @@ interface Product {
   sku: string;
   price: number;
   stock: number;
+    is_deleted?: boolean;
+
 }
 
 interface Sale {
@@ -100,6 +102,7 @@ export default function SalesPage() {
     const product = products.find((p) => p.id === selectedProductId);
     if (!product) return toast.error('Select a product!')
     if (quantity > product.stock) return toast.error('Insufficient stock.!');
+    if (product.is_deleted) return toast.error('This product is no longer available.');
 
     const customTransno = `TR${Math.floor(100000 + Math.random() * 900000)}`;
     const today = new Date().toISOString().split('T')[0];
@@ -166,7 +169,7 @@ export default function SalesPage() {
   };
 
   // I-filter ang mga may stock lang para sa dropdown ng POS form
-  const availableProducts = products.filter((p) => p.stock > 0);
+ const availableProducts = products.filter((p) => p.stock > 0 && !p.is_deleted);
 
   return (
     <div className="min-h-screen bg-slate-950 text-white p-8">
