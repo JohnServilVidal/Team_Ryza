@@ -132,7 +132,8 @@ export default function PaymentsPage() {
     'w-full rounded-lg border border-white/10 bg-slate-950 px-3 py-2 text-sm text-white outline-none focus:border-emerald-500'
 
   return (
-    <div className="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
+            <div className="min-h-screen bg-slate-950 text-white">
+            <div className="mx-auto max-w-5xl space-y-6 p-6 md:p-10">
       <div>
         <h1 className="text-3xl font-bold">Record Payment</h1>
         <p className="text-sm text-slate-400">Record a payment against a sales transaction.</p>
@@ -276,7 +277,8 @@ export default function PaymentsPage() {
             </tbody>
           </table>
         </div>
-      )}
+            )}
+      </div>
     </div>
   )
 }

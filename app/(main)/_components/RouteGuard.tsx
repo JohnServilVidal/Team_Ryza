@@ -2,13 +2,21 @@
 
 import { useEffect } from 'react'
 import { usePathname, useRouter } from 'next/navigation'
+import { toast } from 'sonner'
 import { createClient } from '@/utils/supabase/client'
 
-const restricted: Record<string, string[]> = {
-  '/users': ['super_admin', 'admin'],
-  '/reports': ['super_admin', 'admin'],
-  '/audit-logs': ['super_admin'],
-  '/employees': ['super_admin', 'admin'],
+type Rule = { adminOnly?: boolean; superOnly?: boolean; module?: string }
+
+// Dapat tugma ang module sa "module" column ng rights table
+const rules: Record<string, Rule> = {
+  '/users':      { adminOnly: true },
+  '/audit-logs': { superOnly: true },
+  '/reports':    { adminOnly: true },
+  '/employees':  { adminOnly: true },
+  '/inventory':  { module: 'Product' },
+  '/sales':      { module: 'Sales' },
+  '/pos':        { module: 'Sales' },
+  '/payments':   { module: 'Sales' },
 }
 
 export default function RouteGuard() {
@@ -16,10 +24,11 @@ export default function RouteGuard() {
   const router = useRouter()
 
   useEffect(() => {
-    const rule = Object.keys(restricted).find(
+    const key = Object.keys(rules).find(
       (p) => pathname === p || pathname.startsWith(p + '/')
     )
-    if (!rule) return
+    if (!key) return
+    const rule = rules[key]
 
     const supabase = createClient()
     async function check() {
@@ -28,13 +37,37 @@ export default function RouteGuard() {
         router.replace('/login')
         return
       }
-      const { data } = await supabase
+
+      const { data: profile } = await supabase
         .from('profiles')
         .select('role')
         .eq('id', user.id)
         .single()
-      const role = data?.role ?? 'staff'
-      if (!restricted[rule!].includes(role)) {
+
+      const role = profile?.role ?? 'staff'
+      const isAdmin = role === 'admin' || role === 'super_admin'
+
+      let ok = false
+      if (rule.superOnly) ok = role === 'super_admin'
+      else if (rule.adminOnly) ok = isAdmin
+      else if (isAdmin) ok = true
+      else if (rule.module) {
+        const { data: rows } = await supabase
+          .from('user_rights')
+          .select('rights(module)')
+          .eq('user_id', user.id)
+
+        ok = (rows ?? []).some((r) => {
+          const rel = (r as unknown as {
+            rights: { module: string } | { module: string }[] | null
+          }).rights
+          const m = Array.isArray(rel) ? rel[0]?.module : rel?.module
+          return m === rule.module
+        })
+      }
+
+      if (!ok) {
+        toast.error('You do not have access to that page.')
         router.replace('/dashboard')
       }
     }

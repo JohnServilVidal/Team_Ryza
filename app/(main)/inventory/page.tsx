@@ -3,7 +3,8 @@
 import { useState, useEffect, useCallback } from 'react';
 import { createClient } from '@/utils/supabase/client';
 import Link from 'next/link';
-
+import { toast } from 'sonner';
+import { useConfirm } from '@/app/components/NotifyProvider';
 interface Product {
   id: string;
   name: string;
@@ -15,6 +16,7 @@ interface Product {
 export default function InventoryPage() {
   const [products, setProducts] = useState<Product[]>([]);
   const [loading, setLoading] = useState(true);
+  const confirm = useConfirm();
   
   // Add Modal State
   const [isAddOpen, setIsAddOpen] = useState(false);
@@ -23,10 +25,16 @@ export default function InventoryPage() {
   const [price, setPrice] = useState('');
   const [stock, setStock] = useState('');
 
+
   // Edit Modal State
+    // Edit Modal State
   const [editingProduct, setEditingProduct] = useState<Product | null>(null);
 
   const supabase = createClient();
+
+  // Rights ng naka-login na user
+  const [role, setRole] = useState<string | null>(null);
+  const [rights, setRights] = useState<string[]>([]);
 
   const fetchProducts = useCallback(async () => {
     const { data, error } = await supabase.from('products').select('*').order('created_at', { ascending: false });
@@ -42,6 +50,32 @@ export default function InventoryPage() {
     loadInitialData();
   }, [fetchProducts]);
 
+
+    useEffect(() => {
+    async function loadRights() {
+      const { data: { user } } = await supabase.auth.getUser();
+      if (!user) return;
+
+      const { data: profile } = await supabase
+        .from('profiles')
+        .select('role')
+        .eq('id', user.id)
+        .single();
+
+      const { data: rows } = await supabase
+        .from('user_rights')
+        .select('right_code')
+        .eq('user_id', user.id);
+
+      setRights((rows ?? []).map((r) => r.right_code));
+      setRole(profile?.role ?? 'staff');
+    }
+    loadRights();
+  }, [supabase]);
+
+  const isAdmin = role === 'admin' || role === 'super_admin';
+  const can = (code: string) => isAdmin || rights.includes(code);
+
   const handleAddProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     const { error } = await supabase.from('products').insert([
@@ -49,7 +83,7 @@ export default function InventoryPage() {
     ]);
 
     if (error) {
-      alert('Error adding product: ' + error.message);
+      toast.error(friendlyError(error.message, error.code));
     } else {
       setName('');
       setSku('');
@@ -60,38 +94,58 @@ export default function InventoryPage() {
     }
   };
 
-  const handleUpdateProduct = async (e: React.FormEvent) => {
+    const handleUpdateProduct = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!editingProduct) return;
 
-    const { error } = await supabase
+    const { data, error } = await supabase
       .from('products')
       .update({
         name: editingProduct.name,
         sku: editingProduct.sku,
         price: editingProduct.price,
-        stock: editingProduct.stock
+        stock: editingProduct.stock,
       })
-      .eq('id', editingProduct.id);
+      .eq('id', editingProduct.id)
+      .select();
 
-    if (error) {
-      alert('Error updating product: ' + error.message);
-    } else {
-      setEditingProduct(null);
-      fetchProducts();
+    if (error) return toast.error(friendlyError(error.message, error.code));
+    if (!data || data.length === 0) {
+      return toast.error('Wala kang pahintulot i-edit ang produktong ito.');
     }
+
+    setEditingProduct(null);
+    toast.success('Product updated successfully.');
+    fetchProducts();
   };
 
-  const handleDeleteProduct = async (id: string) => {
-    if (!confirm('Sigurado ka bang gusto mong burahin ang produktong ito?')) return;
 
-    const { error } = await supabase.from('products').delete().eq('id', id);
-    if (error) {
-      alert('Error deleting product: ' + error.message);
-    } else {
-      fetchProducts();
-    }
-  };
+  const friendlyError = (message: string, code?: string) =>
+  code === '42501' || message.toLowerCase().includes('row-level security')
+    ? 'Wala kang pahintulot gawin ang action na ito.'
+    : message;
+
+    const handleDeleteProduct = async (item: Product) => {
+  const ok = await confirm({
+    title: 'Delete product?',
+    message: `Are you sure you want to delete "${item.name}"? This cannot be undone.`,
+  });
+  if (!ok) return;
+
+  const { data, error } = await supabase
+    .from('products')
+    .delete()
+    .eq('id', item.id)
+    .select();
+
+  if (error) return toast.error(friendlyError(error.message, error.code));
+  if (!data || data.length === 0) {
+    return toast.error('Wala kang pahintulot burahin ang produktong ito.');
+  }
+
+  toast.success(`"${item.name}" was deleted.`);
+  fetchProducts();
+};
 
   return (
     <div className="min-h-screen bg-slate-950 text-white p-8">
@@ -101,12 +155,14 @@ export default function InventoryPage() {
             <Link href="/" className="text-sm text-blue-400 hover:underline">← Back to Dashboard</Link>
             <h1 className="text-3xl font-bold mt-2">Inventory Management</h1>
           </div>
-          <button
-            onClick={() => setIsAddOpen(true)}
-            className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
-          >
-            + Add Product
-          </button>
+                    {can('product.add') && (
+            <button
+              onClick={() => setIsAddOpen(true)}
+              className="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-lg font-semibold transition"
+            >
+              + Add Product
+            </button>
+          )}
         </div>
 
         {/* Product Table */}
@@ -137,19 +193,26 @@ export default function InventoryPage() {
                     <td className="p-4 text-slate-400">{item.sku}</td>
                     <td className="p-4 text-emerald-400 font-semibold">₱{item.price.toFixed(2)}</td>
                     <td className="p-4">{item.stock}</td>
-                    <td className="p-4 text-right space-x-2">
-                      <button
-                        onClick={() => setEditingProduct(item)}
-                        className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
-                      >
-                        Edit
-                      </button>
-                      <button
-                        onClick={() => handleDeleteProduct(item.id)}
-                        className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
-                      >
-                        Delete
-                      </button>
+                                        <td className="p-4 text-right space-x-2">
+                      {can('product.edit') && (
+                        <button
+                          onClick={() => setEditingProduct(item)}
+                          className="px-3 py-1 bg-amber-600 hover:bg-amber-500 text-white text-xs font-semibold rounded transition"
+                        >
+                          Edit
+                        </button>
+                      )}
+                      {can('product.delete') && (
+                        <button
+                          onClick={() => handleDeleteProduct(item)}
+                          className="px-3 py-1 bg-red-600 hover:bg-red-500 text-white text-xs font-semibold rounded transition"
+                        >
+                          Delete
+                        </button>
+                      )}
+                      {!can('product.edit') && !can('product.delete') && (
+                        <span className="text-slate-600">—</span>
+                      )}
                     </td>
                   </tr>
                 ))
