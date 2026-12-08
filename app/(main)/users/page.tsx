@@ -9,19 +9,22 @@ interface Profile {
   email: string;
   role: string;
   is_blocked?: boolean | null;
+  is_approved?: boolean | null;
   created_at: string;
 }
 
-
-export default function UsersPage() {
-  const [statusMessage, setStatusMessage] = useState<{
+type StatusToast = {
   type: 'success' | 'error';
   text: string;
-} | null>(null);
+} | null;
+
+export default function UsersPage() {
   const [profiles, setProfiles] = useState<Profile[]>([]);
   const [currentUserId, setCurrentUserId] = useState<string | null>(null);
   const [currentUserRole, setCurrentUserRole] = useState<string>('staff');
   const [loading, setLoading] = useState(true);
+
+  const [statusToast, setStatusToast] = useState<StatusToast>(null);
   const [submitting, setSubmitting] = useState(false);
 
   // States para sa Add / Edit User modal
@@ -33,7 +36,20 @@ export default function UsersPage() {
 
   const supabase = createClient();
 
-  const canManageUsers = currentUserRole === 'super_admin' || currentUserRole === 'admin';
+  const showToast = (type: 'success' | 'error', text: string) => {
+    setStatusToast({ type, text });
+  };
+
+  useEffect(() => {
+    if (!statusToast) return;
+    const timer = setTimeout(() => {
+      setStatusToast(null);
+    }, 3500);
+    return () => clearTimeout(timer);
+  }, [statusToast]);
+
+  const canManageUsers =
+    currentUserRole === 'super_admin' || currentUserRole === 'admin';
 
   const assignableRoles =
     currentUserRole === 'super_admin'
@@ -75,19 +91,23 @@ export default function UsersPage() {
 
     const { data, error } = await supabase
       .from('profiles')
-      .select('id, email, role, is_blocked, created_at')
-      .neq('role', 'super_admin')
+      .select('id, email, role, is_blocked, is_approved, created_at')
       .order('created_at', { ascending: false });
 
     if (error) {
       console.error('Error fetching profiles:', error);
       setProfiles([]);
+      showToast('error', `Nabigong kunin ang mga user: ${error.message}`);
     } else {
-      const withoutSuperAdmin = (data || []).filter((p) => p.role !== 'super_admin');
+      const rows = data || [];
       const scopedRows =
         activeRole === 'admin'
-          ? withoutSuperAdmin.filter((p) => p.role === 'staff' || p.role === 'user')
-          : withoutSuperAdmin;
+          ? rows.filter(
+              (p) =>
+                p.role !== 'super_admin' &&
+                (p.role === 'staff' || p.role === 'user')
+            )
+          : rows;
 
       setProfiles(scopedRows);
     }
@@ -110,17 +130,13 @@ export default function UsersPage() {
     };
   }, [fetchProfilesAndRole]);
 
-  useEffect(() => {
-    if (!statusMessage) return;
-    const timer = setTimeout(() => {
-      setStatusMessage(null);
-    }, 3500);
-    return () => clearTimeout(timer);
-  }, [statusMessage]);
+  const getActiveSuperAdminsCount = () =>
+    profiles.filter((p) => p.role === 'super_admin' && !(p.is_blocked ?? false))
+      .length;
 
   const openAddModal = () => {
     if (!canManageUsers) {
-      alert('You do not have permission to add a user.');
+      showToast('error', 'You do not have permission to add a user.');
       return;
     }
     setEditingUser(null);
@@ -132,13 +148,15 @@ export default function UsersPage() {
 
   const openEditModal = (userRow: Profile) => {
     if (!canManageTargetRow(userRow)) {
-      alert('You do not have permission to edit this user.');
+      showToast('error', 'You do not have permission to edit this user.');
       return;
     }
     setEditingUser(userRow);
     setFormEmail(userRow.email);
     setFormRole(
-      assignableRoles.includes(userRow.role) ? userRow.role : assignableRoles[0] || 'staff'
+      assignableRoles.includes(userRow.role)
+        ? userRow.role
+        : assignableRoles[0] || 'staff'
     );
     setFormIsBlocked(Boolean(userRow.is_blocked));
     setIsModalOpen(true);
@@ -148,19 +166,18 @@ export default function UsersPage() {
     e.preventDefault();
 
     if (!canManageUsers) {
-      alert('You do not have permission for this action.');
+      showToast('error', 'You do not have permission for this action.');
       return;
     }
 
     const cleanEmail = formEmail.trim().toLowerCase();
     if (!cleanEmail) {
-      alert('Please enter the user\'s email.');
+      showToast('error', "Please enter the user's email.");
       return;
     }
 
     if (formRole === 'super_admin' || !assignableRoles.includes(formRole)) {
-      alert('The selected role is not allowed.');
-
+      showToast('error', 'The selected role is not allowed.');
       return;
     }
 
@@ -178,9 +195,9 @@ export default function UsersPage() {
         .neq('role', 'super_admin');
 
       if (error) {
-        alert('Error updating user: ' + error.message);
+        showToast('error', `Error updating user: ${error.message}`);
       } else {
-        setStatusMessage({ type: 'success', text: 'User updated successfully!' });
+        showToast('success', 'User updated successfully!');
         setIsModalOpen(false);
         setEditingUser(null);
         await fetchProfilesAndRole();
@@ -192,12 +209,13 @@ export default function UsersPage() {
         email: cleanEmail,
         role: formRole,
         is_blocked: formIsBlocked,
+        is_approved: true,
       });
 
       if (error) {
-        alert('Error adding user: ' + error.message);
+        showToast('error', `Error adding user: ${error.message}`);
       } else {
-        setStatusMessage({ type: 'success', text: 'User added successfully!' });
+        showToast('success', 'User added successfully!');
         setIsModalOpen(false);
         await fetchProfilesAndRole();
       }
@@ -206,33 +224,117 @@ export default function UsersPage() {
     setSubmitting(false);
   };
 
-  const handleToggleBlock = async (userRow: Profile) => {
-    if (!canManageTargetRow(userRow)) {
-      alert('You do not have permission to block or unblock this user.');
+  const handleApproveUser = async (userId: string) => {
+    if (currentUserRole !== 'super_admin') {
+      showToast(
+        'error',
+        'Super Admin lamang ang may pahintulot mag-approve ng user.'
+      );
       return;
     }
 
-    const nextBlockedState = !Boolean(userRow.is_blocked);
+    const { error } = await supabase
+      .from('profiles')
+      .update({ is_approved: true })
+      .eq('id', userId);
+
+    if (error) {
+      showToast('error', `Nabigong i-approve ang user: ${error.message}`);
+      return;
+    }
+
+    showToast('success', 'Matagumpay na na-approve ang user.');
+    await fetchProfilesAndRole();
+  };
+
+  const handleToggleBlockUser = async (targetUser: Profile) => {
+    if (currentUserRole !== 'super_admin') {
+      showToast(
+        'error',
+        'Super Admin lamang ang may pahintulot mag-block o mag-disable ng user.'
+      );
+      return;
+    }
+
+    const nextBlockedState = !(targetUser.is_blocked ?? false);
+    const activeSuperAdmins = getActiveSuperAdminsCount();
+
+    if (
+      targetUser.role === 'super_admin' &&
+      nextBlockedState === true &&
+      activeSuperAdmins <= 1
+    ) {
+      showToast(
+        'error',
+        'Hindi maaaring i-disable o i-block ang huling natitirang Super Admin.'
+      );
+      return;
+    }
 
     const { error } = await supabase
       .from('profiles')
       .update({ is_blocked: nextBlockedState })
-      .eq('id', userRow.id)
-      .neq('role', 'super_admin');
+      .eq('id', targetUser.id);
 
     if (error) {
-  setStatusMessage({ type: 'error', text: 'Error updating block status: ' + error.message });
-} else {
-  setStatusMessage({
-    type: 'success',
-    text: nextBlockedState ? 'User blocked successfully.' : 'User unblocked successfully.',
-  });
-  await fetchProfilesAndRole();
-}
+      showToast(
+        'error',
+        `Nabigong ${nextBlockedState ? 'i-block' : 'i-unblock'} ang user: ${error.message}`
+      );
+      return;
+    }
+
+    showToast(
+      'success',
+      nextBlockedState
+        ? 'Na-block / na-disable ang user.'
+        : 'Na-enable ulit ang user.'
+    );
+    await fetchProfilesAndRole();
+  };
+
+  const handleRoleChange = async (userId: string, newRole: string) => {
+    if (currentUserRole !== 'super_admin') {
+      showToast(
+        'error',
+        'Super Admin lamang ang may pahintulot na magbago ng role.'
+      );
+      return;
+    }
+
+    const targetUser = profiles.find((p) => p.id === userId);
+    const activeSuperAdmins = getActiveSuperAdminsCount();
+
+    if (
+      targetUser?.role === 'super_admin' &&
+      newRole !== 'super_admin' &&
+      activeSuperAdmins <= 1
+    ) {
+      showToast(
+        'error',
+        'Hindi maaaring tanggalin o ibaba ang role ng huling natitirang Super Admin.'
+      );
+      return;
+    }
+
+    const { error } = await supabase
+      .from('profiles')
+      .update({ role: newRole })
+      .eq('id', userId);
+
+    if (error) {
+      showToast('error', `Nabigong baguhin ang role: ${error.message}`);
+      return;
+    }
+
+    showToast('success', 'Matagumpay na nabago ang role.');
+    await fetchProfilesAndRole();
   };
 
   const getRoleBadgeColor = (role: string) => {
     switch (role) {
+      case 'super_admin':
+        return 'bg-purple-900/60 text-purple-300 border-purple-700';
       case 'admin':
         return 'bg-blue-900/60 text-blue-300 border-blue-700';
       case 'developer':
@@ -252,15 +354,20 @@ export default function UsersPage() {
             <Link href="/" className="text-sm text-blue-400 hover:underline">
               ← Back to Dashboard
             </Link>
-            <h1 className="text-3xl font-bold mt-2">Team &amp; System User Management</h1>
+            <h1 className="text-3xl font-bold mt-2">
+              Team &amp; System User Management
+            </h1>
             <p className="text-sm text-slate-400 mt-1">
               Your Current System Access:{' '}
-              <span className="text-purple-400 font-bold uppercase">{currentUserRole}</span>
+              <span className="text-purple-400 font-bold uppercase">
+                {currentUserRole}
+              </span>
             </p>
           </div>
 
           {canManageUsers && (
             <button
+              type="button"
               onClick={openAddModal}
               className="bg-blue-600 hover:bg-blue-500 text-white text-sm font-medium px-4 py-2 rounded-lg transition"
             >
@@ -269,39 +376,12 @@ export default function UsersPage() {
           )}
         </div>
 
-        {statusMessage && (
-        <div
-          role="status"
-          className={`fixed top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 z-50 flex items-center gap-3 max-w-md w-max px-4 py-3 rounded-xl border shadow-2xl backdrop-blur-md text-sm font-medium transition-all ${
-            statusMessage.type === 'success'
-              ? 'bg-slate-900/95 border-emerald-500/50 text-emerald-200'
-              : 'bg-slate-900/95 border-red-500/50 text-red-200'
-          }`}
-        >
-          <span
-            className={`h-2 w-2 rounded-full shrink-0 ${
-              statusMessage.type === 'success' ? 'bg-emerald-400' : 'bg-red-400'
-            }`}
-          />
-          <span className="leading-snug">{statusMessage.text}</span>
-          <button
-            type="button"
-            onClick={() => setStatusMessage(null)}
-            aria-label="Close notification"
-            className="text-xs text-slate-400 hover:text-white transition ml-1"
-          >
-            ✕
-          </button>
-        </div>
-      )}
-
         <div className="bg-slate-900 border border-slate-800 rounded-xl overflow-hidden shadow-xl">
           <table className="w-full text-left text-sm text-slate-300">
             <thead className="bg-slate-800/50 text-slate-400 uppercase text-xs">
               <tr>
                 <th className="p-4">User Email</th>
                 <th className="p-4">Assigned System Role</th>
-                <th className="p-4">Status</th>
                 <th className="p-4">Date Registered</th>
                 <th className="p-4 text-right">Actions</th>
               </tr>
@@ -309,69 +389,109 @@ export default function UsersPage() {
             <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-slate-500">
+                  <td colSpan={4} className="p-4 text-center text-slate-500">
                     Loading system users...
                   </td>
                 </tr>
               ) : profiles.length === 0 ? (
                 <tr>
-                  <td colSpan={5} className="p-4 text-center text-slate-500">
+                  <td colSpan={4} className="p-4 text-center text-slate-500">
                     No users found.
                   </td>
                 </tr>
               ) : (
                 profiles.map((p) => {
-                  const isBlocked = Boolean(p.is_blocked);
                   const allowed = canManageTargetRow(p);
 
                   return (
                     <tr key={p.id} className="hover:bg-slate-800/40">
-                      <td className="p-4 font-medium text-white">{p.email}</td>
+                      <td className="p-4 font-medium text-white">
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span>{p.email}</span>
+                          {p.is_approved === false ? (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-amber-950/80 text-amber-300 border border-amber-700/60">
+                              Pending
+                            </span>
+                          ) : (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-emerald-950/70 text-emerald-300 border border-emerald-700/50">
+                              Approved
+                            </span>
+                          )}
+                          {p.is_blocked && (
+                            <span className="px-2 py-0.5 rounded text-[11px] font-semibold bg-rose-950/80 text-rose-300 border border-rose-700/60">
+                              Blocked
+                            </span>
+                          )}
+                        </div>
+                      </td>
+
                       <td className="p-4">
                         <span
-                          className={`px-2 py-1 rounded text-xs font-bold uppercase border ${getRoleBadgeColor(
+                          className={`px-2.5 py-1 rounded text-xs font-bold uppercase border ${getRoleBadgeColor(
                             p.role
                           )}`}
                         >
                           {p.role}
                         </span>
                       </td>
-                      <td className="p-4">
-                        {isBlocked ? (
-                          <span className="px-2 py-1 rounded text-xs font-semibold bg-red-900/60 text-red-300 border border-red-700">
-                            Blocked
-                          </span>
-                        ) : (
-                          <span className="px-2 py-1 rounded text-xs font-semibold bg-emerald-900/60 text-emerald-300 border border-emerald-700">
-                            Active
-                          </span>
-                        )}
-                      </td>
+
                       <td className="p-4 text-slate-400">
                         {new Date(p.created_at).toLocaleDateString()}
                       </td>
-                      <td className="p-4 text-right space-x-2">
-                        {allowed ? (
-                          <>
-                            <button
-                              onClick={() => openEditModal(p)}
-                              className="px-3 py-1 rounded text-xs bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition"
+
+                      <td className="p-4 text-right">
+                        {currentUserRole === 'super_admin' ? (
+                          <div className="flex items-center justify-end gap-2">
+                            {p.is_approved === false && (
+                              <button
+                                type="button"
+                                onClick={() => handleApproveUser(p.id)}
+                                className="px-2.5 py-1.5 rounded text-xs font-semibold bg-emerald-600 hover:bg-emerald-500 text-white transition-colors cursor-pointer"
+                              >
+                                Approve
+                              </button>
+                            )}
+
+                            <select
+                              value={p.role}
+                              onChange={(e) =>
+                                handleRoleChange(p.id, e.target.value)
+                              }
+                              className="bg-slate-950 border border-slate-700 text-white text-xs rounded p-1.5 focus:outline-none focus:border-purple-500"
                             >
-                              Edit
-                            </button>
+                              <option value="staff">Staff</option>
+                              <option value="tester">QA / Tester</option>
+                              <option value="developer">Developer</option>
+                              <option value="admin">Admin</option>
+                              <option value="super_admin">Super Admin</option>
+                            </select>
+
                             <button
-                              onClick={() => handleToggleBlock(p)}
-                              className={`px-3 py-1 rounded text-xs font-medium border transition ${
-                                isBlocked
-                                  ? 'bg-emerald-900/50 hover:bg-emerald-800 text-emerald-200 border-emerald-700'
-                                  : 'bg-red-900/50 hover:bg-red-800 text-red-200 border-red-700'
+                              type="button"
+                              onClick={() => handleToggleBlockUser(p)}
+                              className={`px-2.5 py-1.5 rounded text-xs font-semibold border transition-colors cursor-pointer ${
+                                p.is_blocked
+                                  ? 'bg-slate-800 hover:bg-slate-700 text-slate-200 border-slate-600'
+                                  : 'bg-rose-950/70 hover:bg-rose-900/80 text-rose-200 border-rose-700/60'
                               }`}
                             >
-                              {isBlocked ? 'Unblock' : 'Block'}
+                              {p.is_blocked ? 'Enable' : 'Block'}
                             </button>
-                          </>
+
+                            {allowed && (
+                              <button
+                                type="button"
+                                onClick={() => openEditModal(p)}
+                                className="px-2.5 py-1.5 rounded text-xs bg-slate-800 hover:bg-slate-700 text-white border border-slate-700 transition cursor-pointer"
+                              >
+                                Edit
+                              </button>
+                            )}
+                          </div>
                         ) : (
-                          <span className="text-xs text-slate-500 italic">Restricted</span>
+                          <span className="text-xs text-slate-500 italic">
+                            Super Admin Only
+                          </span>
                         )}
                       </td>
                     </tr>
@@ -383,6 +503,32 @@ export default function UsersPage() {
         </div>
       </div>
 
+      {statusToast && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center pointer-events-none px-4">
+          <div
+            role="alert"
+            onClick={() => setStatusToast(null)}
+            className={`pointer-events-auto max-w-md w-full rounded-xl border px-5 py-4 shadow-2xl backdrop-blur-md transition-all flex items-center justify-between gap-4 cursor-pointer ${
+              statusToast.type === 'success'
+                ? 'bg-slate-900/95 border-emerald-500/60 text-emerald-200'
+                : 'bg-slate-900/95 border-rose-500/60 text-rose-200'
+            }`}
+          >
+            <div className="flex items-center gap-3 text-sm font-medium">
+              <span
+                className={`h-2.5 w-2.5 rounded-full shrink-0 ${
+                  statusToast.type === 'success'
+                    ? 'bg-emerald-400'
+                    : 'bg-rose-400'
+                }`}
+              />
+              <span>{statusToast.text}</span>
+            </div>
+            <span className="text-xs opacity-70">✕</span>
+          </div>
+        </div>
+      )}
+
       {/* Add / Edit User Modal */}
       {isModalOpen && (
         <div className="fixed inset-0 bg-black/70 flex items-center justify-center p-4 z-50">
@@ -393,7 +539,9 @@ export default function UsersPage() {
 
             <form onSubmit={handleSaveUser} className="space-y-4">
               <div>
-                <label className="block text-xs uppercase text-slate-400 mb-1">Email</label>
+                <label className="block text-xs uppercase text-slate-400 mb-1">
+                  Email
+                </label>
                 <input
                   type="email"
                   required
@@ -405,7 +553,9 @@ export default function UsersPage() {
               </div>
 
               <div>
-                <label className="block text-xs uppercase text-slate-400 mb-1">Role</label>
+                <label className="block text-xs uppercase text-slate-400 mb-1">
+                  Role
+                </label>
                 <select
                   value={formRole}
                   onChange={(e) => setFormRole(e.target.value)}
@@ -427,7 +577,10 @@ export default function UsersPage() {
                   onChange={(e) => setFormIsBlocked(e.target.checked)}
                   className="rounded border-slate-700 bg-slate-950"
                 />
-                <label htmlFor="isBlockedCheckbox" className="text-sm text-slate-300">
+                <label
+                  htmlFor="isBlockedCheckbox"
+                  className="text-sm text-slate-300"
+                >
                   Block user account
                 </label>
               </div>
