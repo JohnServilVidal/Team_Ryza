@@ -6,6 +6,7 @@ import Link from 'next/link';
 import { toast } from 'sonner';
 import { useConfirm } from '@/app/components/NotifyProvider';
 import { Search } from 'lucide-react';
+import ProductForm, { ProductValues } from './_components/ProductForm';
 
 interface Product {
   id: string;
@@ -22,10 +23,7 @@ export default function InventoryPage() {
   
   // Add Modal State
   const [isAddOpen, setIsAddOpen] = useState(false);
-  const [name, setName] = useState('');
-  const [sku, setSku] = useState('');
-  const [price, setPrice] = useState('');
-  const [stock, setStock] = useState('');
+  const [saving, setSaving] = useState(false);
   const [search, setSearch] = useState('');
   const [stockFilter, setStockFilter] = useState<'all' | 'in' | 'low' | 'out'>('all');
 
@@ -80,48 +78,40 @@ export default function InventoryPage() {
   const isAdmin = role === 'admin' || role === 'super_admin';
   const can = (code: string) => isAdmin || rights.includes(code);
 
-  const handleAddProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    const { error } = await supabase.from('products').insert([
-      { name, sku, price: parseFloat(price), stock: parseInt(stock) }
-    ]);
+  const handleSave = async (values: ProductValues) => {
+  setSaving(true);
 
-    if (error) {
-      toast.error(friendlyError(error.message, error.code));
-    } else {
-      setName('');
-      setSku('');
-      setPrice('');
-      setStock('');
-      setIsAddOpen(false);
-      fetchProducts();
-    }
+  const payload = {
+    name: values.name,
+    sku: values.sku,
+    price: parseFloat(values.price),
+    stock: parseInt(values.stock, 10),
   };
 
-    const handleUpdateProduct = async (e: React.FormEvent) => {
-    e.preventDefault();
-    if (!editingProduct) return;
-
+  if (editingProduct) {
     const { data, error } = await supabase
       .from('products')
-      .update({
-        name: editingProduct.name,
-        sku: editingProduct.sku,
-        price: editingProduct.price,
-        stock: editingProduct.stock,
-      })
+      .update(payload)
       .eq('id', editingProduct.id)
       .select();
 
+    setSaving(false);
     if (error) return toast.error(friendlyError(error.message, error.code));
     if (!data || data.length === 0) {
       return toast.error('You do not have permission to edit this product..');
     }
-
-    setEditingProduct(null);
     toast.success('Product updated successfully.');
-    fetchProducts();
-  };
+  } else {
+    const { error } = await supabase.from('products').insert([payload]);
+    setSaving(false);
+    if (error) return toast.error(friendlyError(error.message, error.code));
+    toast.success('Product added successfully.');
+  }
+
+  setIsAddOpen(false);
+  setEditingProduct(null);
+  fetchProducts();
+};
 
 
   const friendlyError = (message: string, code?: string) =>
@@ -264,131 +254,32 @@ const visible = products.filter((p) => {
         </div>
       </div>
 
-      {/* Add Product Modal */}
-      {isAddOpen && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex justify-center items-center p-4">
-          <form onSubmit={handleAddProduct} className="bg-slate-900 border border-slate-800 p-6 rounded-xl w-full max-w-md space-y-4 shadow-2xl">
-            <h2 className="text-xl font-bold">Add New Product</h2>
-            <input
-              type="text"
-              placeholder="Product Name"
-              required
-              value={name}
-              onChange={(e) => setName(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-            />
-            <input
-              type="text"
-              placeholder="SKU"
-              required
-              value={sku}
-              onChange={(e) => setSku(e.target.value)}
-              className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-            />
-            <div className="grid grid-cols-2 gap-4">
-              <input
-                type="number"
-                step="0.01"
-                placeholder="Price"
-                required
-                value={price}
-                onChange={(e) => setPrice(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-              <input
-                type="number"
-                placeholder="Stock"
-                required
-                value={stock}
-                onChange={(e) => setStock(e.target.value)}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500"
-              />
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setIsAddOpen(false)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-semibold rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-blue-600 hover:bg-blue-500 text-sm font-semibold rounded-lg"
-              >
-                Save
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
-
-      {/* Edit Product Modal */}
-      {editingProduct && (
-        <div className="fixed inset-0 bg-black/70 backdrop-blur-sm flex justify-center items-center p-4">
-          <form onSubmit={handleUpdateProduct} className="bg-slate-900 border border-slate-800 p-6 rounded-xl w-full max-w-md space-y-4 shadow-2xl">
-            <h2 className="text-xl font-bold">Edit Product</h2>
-            <div>
-              <label className="text-xs text-slate-400">Product Name</label>
-              <input
-                type="text"
-                required
-                value={editingProduct.name}
-                onChange={(e) => setEditingProduct({ ...editingProduct, name: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500 mt-1"
-              />
-            </div>
-            <div>
-              <label className="text-xs text-slate-400">SKU</label>
-              <input
-                type="text"
-                required
-                value={editingProduct.sku}
-                onChange={(e) => setEditingProduct({ ...editingProduct, sku: e.target.value })}
-                className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500 mt-1"
-              />
-            </div>
-            <div className="grid grid-cols-2 gap-4">
-              <div>
-                <label className="text-xs text-slate-400">Price (₱)</label>
-                <input
-                  type="number"
-                  step="0.01"
-                  required
-                  value={editingProduct.price}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, price: parseFloat(e.target.value) || 0 })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500 mt-1"
-                />
-              </div>
-              <div>
-                <label className="text-xs text-slate-400">Stock</label>
-                <input
-                  type="number"
-                  required
-                  value={editingProduct.stock}
-                  onChange={(e) => setEditingProduct({ ...editingProduct, stock: parseInt(e.target.value) || 0 })}
-                  className="w-full bg-slate-950 border border-slate-800 rounded-lg p-2.5 text-sm text-white focus:outline-none focus:border-blue-500 mt-1"
-                />
-              </div>
-            </div>
-            <div className="flex justify-end gap-2 pt-2">
-              <button
-                type="button"
-                onClick={() => setEditingProduct(null)}
-                className="px-4 py-2 bg-slate-800 hover:bg-slate-700 text-sm font-semibold rounded-lg"
-              >
-                Cancel
-              </button>
-              <button
-                type="submit"
-                className="px-4 py-2 bg-amber-600 hover:bg-amber-500 text-sm font-semibold rounded-lg"
-              >
-                Update Product
-              </button>
-            </div>
-          </form>
-        </div>
-      )}
+      <ProductForm
+        key={`${isAddOpen}-${editingProduct?.id ?? 'new'}`}
+        open={isAddOpen || !!editingProduct}
+        editing={!!editingProduct}
+        initial={
+          editingProduct
+            ? {
+                name: editingProduct.name,
+                sku: editingProduct.sku,
+                price: String(editingProduct.price),
+                stock: String(editingProduct.stock),
+              }
+            : { name: '', sku: '', price: '', stock: '' }
+        }
+        existingSkus={products
+          .filter((p) => p.id !== editingProduct?.id)
+          .map((p) => p.sku)}
+        saving={saving}
+        onSubmit={handleSave}
+        onCancel={() => {
+          setIsAddOpen(false);
+          setEditingProduct(null);
+        }}
+      />
     </div>
   );
 }
+
+
