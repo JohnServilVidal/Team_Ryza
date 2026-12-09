@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Inter } from 'next/font/google';
 import './globals.css';
 import { Toaster } from 'sonner';
+import NotifyProvider from './components/NotifyProvider';
 
 const inter = Inter({ subsets: ['latin'] });
 
@@ -18,9 +19,11 @@ export default function RootLayout({
   return (
     <html lang="en">
       <body className={`${inter.className} bg-slate-950 text-slate-100 antialiased`}>
-        {children}
-        <Toaster position="top-right" theme="dark" richColors />
-      </body>
+  <NotifyProvider>
+    {children}
+  </NotifyProvider>
+  <Toaster position="top-right" theme="dark" richColors />
+</body>
     </html>
   );
 }
