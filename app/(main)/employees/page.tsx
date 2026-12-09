@@ -5,10 +5,13 @@ import { toast } from 'sonner'
 import { Search } from 'lucide-react'
 import Link from 'next/link'
 import { createClient } from '@/utils/supabase/client'
+import { useConfirm } from '@/app/components/NotifyProvider'
 import EmployeeForm, { EmployeeValues } from './_components/EmployeeForm'
+import SeparationDialog from './_components/SeparationDialog'
 
 // Issue #138: listahan, search, filter.
-// Issue #139: Add at Edit (form). Delete/restore ay para sa ibang issue.
+// Issue #139: Add at Edit (form).
+// Issue #140: Soft delete (may separation date) at Restore (admin lang).
 //
 // Admin: kumukuha sa 'employee' table (kasama ang deleted).
 // Staff: kumukuha sa 'employee_active' view (active lang, server-side).
@@ -30,6 +33,9 @@ type Employment = 'all' | 'employed' | 'separated'
 
 const dash = (v: string | null | undefined) => (v && v.trim() ? v.trim() : '—')
 
+const fullName = (e: Employee) =>
+  `${(e.firstname ?? '').trim()} ${(e.lastname ?? '').trim()}`.trim() || e.empno
+
 const friendly = (message: string, code?: string) =>
   code === '42501' || message.toLowerCase().includes('row-level security')
     ? 'You do not have permission to perform this action..'
@@ -43,6 +49,7 @@ const friendly = (message: string, code?: string) =>
 
 export default function EmployeesPage() {
   const supabase = useMemo(() => createClient(), [])
+  const confirm = useConfirm()
 
   const [rows, setRows] = useState<Employee[]>([])
   const [loading, setLoading] = useState(true)
@@ -57,6 +64,11 @@ export default function EmployeesPage() {
   const [formOpen, setFormOpen] = useState(false)
   const [editing, setEditing] = useState<Employee | null>(null)
   const [saving, setSaving] = useState(false)
+
+  // Delete (separation date dialog)
+  const [deleting, setDeleting] = useState<Employee | null>(null)
+  const [deleteDefault, setDeleteDefault] = useState('')
+  const [processing, setProcessing] = useState(false)
 
   const isAdmin = role === 'admin' || role === 'super_admin'
   const can = (code: string) => isAdmin || rights.includes(code)
@@ -175,6 +187,53 @@ export default function EmployeesPage() {
     load(isAdmin)
   }
 
+  // Buksan ang dialog ng separation date (default: existing sepdate, o ngayong araw)
+  function openDelete(emp: Employee) {
+    setDeleteDefault(emp.sepdate ?? new Date().toLocaleDateString('en-CA'))
+    setDeleting(emp)
+  }
+
+  // Soft delete: is_deleted = true at may separation date. Hindi binubura ang row.
+  // Walang .select() dito: kapag itinago ng RLS ang deleted row sa staff,
+  // magfa-fail ang RETURNING ng update. Kaya count ang gamit.
+  async function handleDelete(sepdate: string) {
+    if (!deleting) return
+    setProcessing(true)
+
+    const { error, count } = await supabase
+      .from('employee')
+      .update({ is_deleted: true, sepdate, stamp: stamp('DELETE') }, { count: 'exact' })
+      .eq('empno', deleting.empno)
+
+    setProcessing(false)
+    if (error) return toast.error(friendly(error.message, error.code))
+    if (!count) return toast.error('You do not have permission to delete this employee.')
+
+    toast.success(`${fullName(deleting)} was deleted.`)
+    setDeleting(null)
+    load(isAdmin)
+  }
+
+  // Restore (admin lang): ibinabalik sa active at nililinis ang separation date
+  async function handleRestore(emp: Employee) {
+    const ok = await confirm({
+      title: 'Restore employee?',
+      message: `Restore ${fullName(emp)}? The separation date will be cleared.`,
+    })
+    if (!ok) return
+
+    const { error, count } = await supabase
+      .from('employee')
+      .update({ is_deleted: false, sepdate: null, stamp: stamp('RESTORE') }, { count: 'exact' })
+      .eq('empno', emp.empno)
+
+    if (error) return toast.error(friendly(error.message, error.code))
+    if (!count) return toast.error('Only admin can restore employees.')
+
+    toast.success(`${fullName(emp)} was restored.`)
+    load(isAdmin)
+  }
+
   const counts = {
     active: rows.filter((r) => !r.is_deleted).length,
     inactive: rows.filter((r) => r.is_deleted).length,
@@ -263,28 +322,28 @@ export default function EmployeesPage() {
           <table className="w-full text-left text-sm text-slate-300">
             <thead className="bg-slate-800/50 text-xs uppercase text-slate-400">
               <tr>
-                <th className="p-4">Emp No</th>
-                <th className="p-4">Last Name</th>
-                <th className="p-4">First Name</th>
-                <th className="p-4">Gender</th>
-                <th className="p-4">Birth Date</th>
-                <th className="p-4">Hire Date</th>
-                <th className="p-4">Sep Date</th>
-                {isAdmin && <th className="p-4">Status</th>}
-                {isAdmin && <th className="p-4">Stamp</th>}
-                <th className="p-4 text-right">Actions</th>
+                <th className="px-3 py-3">Emp No</th>
+                <th className="px-3 py-3">Last Name</th>
+                <th className="px-3 py-3">First Name</th>
+                <th className="px-3 py-3">Gender</th>
+                <th className="px-3 py-3">Birth Date</th>
+                <th className="px-3 py-3">Hire Date</th>
+                <th className="px-3 py-3">Sep Date</th>
+                {isAdmin && <th className="px-3 py-3">Status</th>}
+                {isAdmin && <th className="px-3 py-3">Stamp</th>}
+                <th className="px-3 py-3 text-right">Actions</th>
               </tr>
             </thead>
             <tbody className="divide-y divide-slate-800">
               {loading ? (
                 <tr>
-                  <td colSpan={colCount} className="p-4 text-center text-slate-500">
+                  <td colSpan={colCount} className="px-3 py-3 text-center text-slate-500">
                     Loading employees...
                   </td>
                 </tr>
               ) : visible.length === 0 ? (
                 <tr>
-                  <td colSpan={colCount} className="p-4 text-center text-slate-500">
+                  <td colSpan={colCount} className="px-3 py-3 text-center text-slate-500">
                     {rows.length === 0
                       ? 'No employees found.'
                       : 'No employees match your search.'}
@@ -296,15 +355,15 @@ export default function EmployeesPage() {
                     key={e.empno}
                     className={e.is_deleted ? 'bg-amber-500/5' : 'hover:bg-slate-800/40'}
                   >
-                    <td className="p-4 font-semibold text-white">{e.empno}</td>
-                    <td className="p-4">{dash(e.lastname)}</td>
-                    <td className="p-4">{dash(e.firstname)}</td>
-                    <td className="p-4">{dash(e.gender)}</td>
-                    <td className="p-4 whitespace-nowrap">{dash(e.birthdate)}</td>
-                    <td className="p-4 whitespace-nowrap">{dash(e.hiredate)}</td>
-                    <td className="p-4 whitespace-nowrap">{dash(e.sepdate)}</td>
+                    <td className="px-3 py-3 font-semibold text-white">{e.empno}</td>
+                    <td className="px-3 py-3">{dash(e.lastname)}</td>
+                    <td className="px-3 py-3">{dash(e.firstname)}</td>
+                    <td className="px-3 py-3">{dash(e.gender)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{dash(e.birthdate)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{dash(e.hiredate)}</td>
+                    <td className="px-3 py-3 whitespace-nowrap">{dash(e.sepdate)}</td>
                     {isAdmin && (
-                      <td className="p-4">
+                      <td className="px-3 py-3">
                         <span
                           className={`rounded-full px-2.5 py-1 text-xs font-semibold ${
                             e.is_deleted
@@ -317,31 +376,47 @@ export default function EmployeesPage() {
                       </td>
                     )}
                     {isAdmin && (
-                      <td className="p-4 text-xs text-slate-500">{dash(e.stamp)}</td>
+                      <td className="px-3 py-3 text-xs text-slate-500">{dash(e.stamp)}</td>
                     )}
-                    <td className="p-4 text-right whitespace-nowrap">
-  <div className="flex items-center justify-end gap-2">
-    {!e.is_deleted && (
-      <Link
-        href={`/employees/profile?empno=${e.empno}`}
-        className="rounded bg-slate-700 px-3 py-1 text-xs font-semibold text-white transition hover:bg-slate-600"
-      >
-        Profile
-      </Link>
-    )}
-    {!e.is_deleted && can('employee.edit') && (
-      <button
-        onClick={() => {
-          setEditing(e)
-          setFormOpen(true)
-        }}
-        className="rounded bg-amber-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-amber-500"
-      >
-        Edit
-      </button>
-    )}
-  </div>
-</td>
+                    <td className="px-3 py-3 text-right whitespace-nowrap">
+                      <div className="flex items-center justify-end gap-2">
+                        {!e.is_deleted && (
+                          <Link
+                            href={`/employees/profile?empno=${e.empno}`}
+                            className="rounded bg-slate-700 px-3 py-1 text-xs font-semibold text-white transition hover:bg-slate-600"
+                          >
+                            Profile
+                          </Link>
+                        )}
+                        {!e.is_deleted && can('employee.edit') && (
+                          <button
+                            onClick={() => {
+                              setEditing(e)
+                              setFormOpen(true)
+                            }}
+                            className="rounded bg-amber-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-amber-500"
+                          >
+                            Edit
+                          </button>
+                        )}
+                        {!e.is_deleted && can('employee.delete') && (
+                          <button
+                            onClick={() => openDelete(e)}
+                            className="rounded bg-red-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-red-500"
+                          >
+                            Delete
+                          </button>
+                        )}
+                        {e.is_deleted && isAdmin && (
+                          <button
+                            onClick={() => handleRestore(e)}
+                            className="rounded bg-emerald-600 px-3 py-1 text-xs font-semibold text-white transition hover:bg-emerald-500"
+                          >
+                            Restore
+                          </button>
+                        )}
+                      </div>
+                    </td>
                   </tr>
                 ))
               )}
@@ -374,6 +449,19 @@ export default function EmployeesPage() {
           setEditing(null)
         }}
       />
+
+      {deleting && (
+        <SeparationDialog
+          key={deleting.empno}
+          name={fullName(deleting)}
+          empno={deleting.empno}
+          hiredate={deleting.hiredate}
+          initial={deleteDefault}
+          saving={processing}
+          onSubmit={handleDelete}
+          onCancel={() => setDeleting(null)}
+        />
+      )}
     </div>
   )
 }
